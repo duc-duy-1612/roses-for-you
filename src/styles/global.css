@@ -1,0 +1,760 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-pure);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.particle-canvas-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--text-muted-rose);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Main viewport container */
+.experience-root {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 48%, var(--bg-nebula-rose) 0%, rgba(112, 32, 78, 0.14) 36%, transparent 72%),
+    radial-gradient(ellipse 90% 80% at 50% 52%, var(--bg-nebula-mid) 0%, var(--bg-deep-plum) 46%, var(--bg-void) 100%);
+}
+
+/* Subtle atmospheric vignette & ambient magenta haze */
+.experience-root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-backdrop);
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 92, 158, 0.08) 0%, transparent 45%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, transparent 52%, rgba(4, 2, 8, 0.65) 100%);
+}
+
+/* Fullscreen WebGL canvas host */
+.particle-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--z-canvas);
+  transition: cursor 0.2s ease;
+}
+
+.particle-canvas-host.stage-envelope {
+  cursor: pointer;
+}
+
+.particle-canvas-host.stage-flower {
+  cursor: grab;
+}
+
+.particle-canvas-host.stage-flower.is-dragging {
+  cursor: grabbing;
+}
+
+.particle-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* =========================================================
+   Top-right subtle glassmorphic controls (Sound + Replay)
+   ========================================================= */
+.top-controls {
+  position: fixed;
+  top: clamp(12px, 1.8vh, 20px);
+  right: clamp(12px, 1.8vw, 22px);
+  z-index: var(--z-controls);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 195, 224, 0.2);
+  background: rgba(20, 10, 22, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 236, 245, 0.8);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.control-pill:hover {
+  background: rgba(44, 18, 42, 0.68);
+  border-color: rgba(255, 186, 220, 0.48);
+  color: var(--text-pure);
+  box-shadow: 0 0 16px rgba(255, 86, 158, 0.22);
+}
+
+.control-pill:active {
+  transform: scale(0.96);
+}
+
+.control-pill:focus-visible {
+  outline: 1.5px solid rgba(255, 168, 210, 0.85);
+  outline-offset: 2px;
+}
+
+.control-pill.is-active {
+  border-color: rgba(255, 146, 196, 0.55);
+  background: rgba(74, 22, 54, 0.58);
+  color: var(--text-pure);
+  box-shadow: 0 0 14px rgba(255, 76, 152, 0.28);
+}
+
+.control-pill--icon {
+  width: 28px;
+  padding: 0;
+}
+
+.control-pill svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   Stage 0: Envelope Overlay ("FOR YOU" + CTA Pill)
+   ========================================================= */
+.envelope-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.96);
+  filter: blur(4px);
+  transition:
+    opacity 0.55s var(--ease-cinematic),
+    transform 0.65s var(--ease-cinematic),
+    filter 0.55s var(--ease-cinematic);
+}
+
+.envelope-overlay.is-visible {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+}
+
+.envelope-overlay.is-exiting {
+  opacity: 0;
+  transform: scale(1.06);
+  filter: blur(6px);
+  transition:
+    opacity 0.32s ease-out,
+    transform 0.38s ease-out,
+    filter 0.32s ease-out;
+}
+
+.envelope-hit-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: min(620px, 80vw);
+  height: min(392px, 49vw);
+  margin-top: -4.4vh;
+  padding-bottom: clamp(32px, 4.8vh, 52px);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  pointer-events: none;
+  outline: none;
+}
+
+.envelope-overlay.is-visible .envelope-hit-zone,
+.envelope-overlay.is-visible .envelope-cta-wrapper {
+  pointer-events: auto;
+}
+
+.envelope-hit-zone:focus-visible .envelope-cta-pill {
+  outline: 2px solid rgba(255, 174, 210, 0.85);
+  outline-offset: 3px;
+}
+
+.envelope-title {
+  margin-top: 0;
+  font-family: var(--font-script);
+  font-style: normal;
+  font-size: clamp(48px, 5.6vw, 80px);
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1.05;
+  color: var(--text-soft-rose);
+  text-transform: none;
+  text-align: center;
+  padding: 0 12px;
+  text-shadow:
+    0 0 8px rgba(255, 232, 244, 0.9),
+    0 0 22px var(--glow-pink-strong),
+    0 0 48px var(--glow-pink-mid),
+    0 0 92px var(--glow-pink-soft);
+  animation: envelopeTitleFloat 3.6s ease-in-out infinite;
+}
+
+.envelope-cta-wrapper {
+  margin-top: clamp(24px, 4vh, 42px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.65s var(--ease-cinematic) 0.25s,
+    transform 0.65s var(--ease-cinematic) 0.25s;
+}
+
+.envelope-overlay.is-visible .envelope-cta-wrapper {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.envelope-cta-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(30px, 3.8vh, 36px);
+  padding: 0 clamp(18px, 2.2vw, 26px);
+  border-radius: 9999px;
+  border: 1px solid var(--pill-border);
+  background: linear-gradient(135deg, rgba(130, 36, 82, 0.34) 0%, rgba(28, 12, 27, 0.66) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 234, 244, 0.9);
+  font-family: var(--font-sans);
+  font-size: clamp(9.5px, 0.85vw, 11.5px);
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  padding-left: calc(clamp(18px, 2.2vw, 26px) + 0.24em);
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow:
+    0 0 20px rgba(255, 72, 148, 0.22),
+    inset 0 0 12px rgba(255, 165, 206, 0.12);
+  transition:
+    transform 0.28s var(--ease-cinematic),
+    border-color 0.28s ease,
+    background-color 0.28s ease,
+    box-shadow 0.28s ease,
+    color 0.28s ease;
+}
+
+.envelope-cta-pill:hover,
+.envelope-hit-zone:hover ~ .envelope-cta-wrapper .envelope-cta-pill {
+  transform: translateY(-1px) scale(1.035);
+  border-color: var(--pill-border-hover);
+  color: var(--text-pure);
+  box-shadow:
+    0 0 28px rgba(255, 82, 158, 0.42),
+    inset 0 0 16px rgba(255, 186, 220, 0.2);
+}
+
+.envelope-cta-pill:active {
+  transform: scale(0.97);
+}
+
+@keyframes envelopeTitleFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* =========================================================
+   Stage 2 -> Stage 3: Name Signature Overlay
+   ========================================================= */
+.signature-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.signature-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.9);
+  filter: blur(10px);
+  transition:
+    transform 1.25s var(--ease-cinematic),
+    opacity 0.9s var(--ease-bloom),
+    filter 0.9s var(--ease-bloom);
+}
+
+/* Stage 2: Hero centered calligraphy */
+.signature-stack.mode-hero {
+  opacity: 1;
+  transform: translate3d(0, -1vh, 0) scale(1);
+  filter: blur(0);
+}
+
+/* Stage 3: Lowered compact signature beneath 3D rose */
+.signature-stack.mode-flower {
+  opacity: 1;
+  transform: translate3d(0, 29.2vh, 0) scale(0.54);
+  filter: blur(0);
+}
+
+.signature-subtitle {
+  font-family: var(--font-sans);
+  font-size: clamp(18px, 1.55vw, 22px); /* scaled 0.54x in mode-flower -> ~10–12px visual */
+  font-weight: 500;
+  letter-spacing: 0.36em;
+  padding-left: 0.36em;
+  text-transform: uppercase;
+  color: rgba(255, 244, 249, 0.94);
+  text-shadow:
+    0 0 12px rgba(255, 195, 224, 0.65),
+    0 0 24px rgba(255, 76, 152, 0.4);
+  margin-bottom: 6px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.95s ease-out 0.9s,
+    transform 0.95s var(--ease-cinematic) 0.9s;
+}
+
+.signature-stack.mode-flower .signature-subtitle {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.signature-name {
+  font-family: var(--font-script);
+  font-size: clamp(72px, 8.6vw, 132px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  color: var(--text-soft-rose);
+  padding: 0 24px;
+  text-shadow:
+    0 0 8px rgba(255, 232, 244, 0.9),
+    0 0 22px var(--glow-pink-strong),
+    0 0 48px var(--glow-pink-mid),
+    0 0 92px var(--glow-pink-soft);
+  animation: nameBreath 3.8s ease-in-out infinite;
+}
+
+@keyframes nameBreath {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.09);
+  }
+}
+
+.flower-footer-actions {
+  position: fixed;
+  bottom: clamp(12px, 2.1vh, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.flower-footer-actions.is-visible .note-trigger-pill {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.note-trigger-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 178, 214, 0.3);
+  background: linear-gradient(135deg, rgba(124, 32, 78, 0.34) 0%, rgba(24, 10, 24, 0.62) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 236, 245, 0.9);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  padding-left: calc(16px + 0.14em);
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px);
+  box-shadow: 0 0 18px rgba(255, 72, 148, 0.2);
+  transition:
+    opacity 0.95s ease 1.15s,
+    transform 0.95s var(--ease-cinematic) 1.15s,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    color 0.25s ease;
+}
+
+.note-trigger-pill svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.note-trigger-pill:hover {
+  border-color: var(--pill-border-hover);
+  color: var(--text-pure);
+  box-shadow: 0 0 24px rgba(255, 86, 158, 0.42);
+}
+
+.note-trigger-pill:focus-visible {
+  outline: 1.5px solid rgba(255, 174, 210, 0.85);
+  outline-offset: 3px;
+}
+
+.rotate-hint {
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-size: clamp(8.5px, 0.72vw, 10px);
+  font-weight: 400;
+  letter-spacing: 0.26em;
+  padding-left: 0.26em;
+  text-transform: uppercase;
+  color: var(--text-hint-rose);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 1.1s ease 1.45s,
+    transform 1.1s var(--ease-cinematic) 1.45s;
+}
+
+.rotate-hint.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.rotate-hint.is-dimmed {
+  opacity: 0.22;
+  transition: opacity 0.6s ease;
+}
+
+/* =========================================================
+   Glassmorphic Love Note Modal
+   ========================================================= */
+.letter-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 2, 10, 0.66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: modalBackdropIn 0.35s var(--ease-cinematic) forwards;
+}
+
+.letter-modal-card {
+  position: relative;
+  width: min(460px, 92vw);
+  padding: clamp(28px, 4.5vw, 42px) clamp(24px, 4vw, 38px);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 182, 216, 0.28);
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(196, 54, 122, 0.18) 0%, transparent 65%),
+    rgba(19, 8, 22, 0.86);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.62),
+    0 0 42px rgba(255, 72, 148, 0.18),
+    inset 0 1px 0 rgba(255, 225, 240, 0.14);
+  text-align: center;
+  animation: modalCardIn 0.45s var(--ease-cinematic) forwards;
+}
+
+.letter-modal-seal {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 14px;
+  color: #ff5ca0;
+  filter: drop-shadow(0 0 12px rgba(255, 76, 152, 0.72));
+}
+
+.letter-modal-seal svg {
+  width: 100%;
+  height: 100%;
+}
+
+.letter-modal-kicker {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  text-transform: uppercase;
+  color: var(--text-muted-rose);
+  margin-bottom: 8px;
+}
+
+.letter-modal-salutation {
+  font-family: var(--font-script);
+  font-size: clamp(34px, 5.2vw, 48px);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text-soft-rose);
+  text-shadow:
+    0 0 14px rgba(255, 86, 158, 0.65),
+    0 0 32px rgba(255, 45, 130, 0.35);
+  margin-bottom: 20px;
+}
+
+.letter-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 24px;
+}
+
+.letter-modal-line {
+  font-size: clamp(13.5px, 1.25vw, 15px);
+  font-weight: 400;
+  line-height: 1.65;
+  color: rgba(255, 242, 248, 0.9);
+  opacity: 0;
+  transform: translateY(6px);
+  animation: noteLineIn 0.65s var(--ease-cinematic) forwards;
+}
+
+.letter-modal-closing {
+  font-family: var(--font-script);
+  font-size: clamp(26px, 3.6vw, 34px);
+  color: var(--text-soft-rose);
+  text-shadow: 0 0 16px rgba(255, 76, 152, 0.55);
+  margin-bottom: 24px;
+}
+
+.letter-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--pill-border);
+  background: rgba(130, 36, 82, 0.32);
+  color: var(--text-pure);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  padding-left: calc(24px + 0.2em);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.letter-modal-close:hover {
+  background: rgba(164, 44, 102, 0.48);
+  border-color: var(--pill-border-hover);
+  box-shadow: 0 0 22px rgba(255, 86, 158, 0.36);
+}
+
+.letter-modal-close:focus-visible {
+  outline: 1.5px solid rgba(255, 174, 210, 0.9);
+  outline-offset: 3px;
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes noteLineIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   Responsive Adaptations (Tablet & Mobile)
+   ========================================================= */
+@media (max-width: 900px) {
+  .envelope-hit-zone {
+    width: min(500px, 86vw);
+    height: min(312px, 54vw);
+    padding-bottom: clamp(24px, 6.2vw, 46px);
+  }
+
+  .envelope-title {
+    font-size: clamp(40px, 8.4vw, 64px);
+  }
+
+  .signature-stack.mode-flower {
+    transform: translate3d(0, 31.5vh, 0) scale(0.58);
+  }
+}
+
+@media (max-width: 540px) {
+  .top-controls {
+    top: 12px;
+    right: 12px;
+    gap: 6px;
+  }
+
+  .control-pill {
+    min-height: 32px;
+    font-size: 10px;
+    padding: 0 11px;
+  }
+
+  .control-pill--icon {
+    min-width: 32px;
+    padding: 0;
+  }
+
+  .envelope-hit-zone {
+    width: 88vw;
+    height: 54vw;
+    margin-top: -2.4vh;
+    padding-bottom: 6.4vw;
+  }
+
+  .envelope-title {
+    font-size: clamp(36px, 11.2vw, 52px);
+    letter-spacing: 0.015em;
+  }
+
+  .envelope-cta-wrapper {
+    margin-top: 26px;
+  }
+
+  .signature-name {
+    font-size: clamp(56px, 16vw, 84px);
+  }
+
+  .signature-subtitle {
+    font-size: 17px;
+    letter-spacing: 0.32em;
+  }
+
+  .signature-stack.mode-flower {
+    transform: translate3d(0, 27.5vh, 0) scale(0.6);
+  }
+
+  .note-trigger-pill {
+    min-height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope-title,
+  .signature-name {
+    animation: none;
+  }
+
+  .letter-modal-line {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}

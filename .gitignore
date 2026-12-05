@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+dist/
+*.local
+*.tsbuildinfo
+
+# Agent tooling & local reference media (never commit raw source video or duplicate root MP3)
+.agents/
+FDown.vn_Instagram_Video_Downloader_e071.mp4
+Taylor-Swift-Love-Story-Piano-Cover-by-Pianella-Piano_009_vbr.mp3
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
