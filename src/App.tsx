@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CreateLinkModal } from './components/CreateLinkModal';
 import { EnvelopeOverlay } from './components/EnvelopeOverlay';
 import { LetterModal } from './components/LetterModal';
 import { NameSignatureOverlay } from './components/NameSignatureOverlay';
@@ -8,11 +9,12 @@ import { ambientAudio } from './engine/ambientAudio';
 import {
   resolveExperienceContent,
   STAGE_TIMINGS,
+  type ExperienceContent,
   type ExperienceStage,
 } from './types/experience';
 
 export function App() {
-  const content = useMemo(() => resolveExperienceContent(), []);
+  const [content, setContent] = useState<ExperienceContent>(() => resolveExperienceContent());
 
   const [stage, setStage] = useState<ExperienceStage>('envelope');
   const [envelopeReady, setEnvelopeReady] = useState(false);
@@ -21,6 +23,7 @@ export function App() {
   const [userMutedSound, setUserMutedSound] = useState(false);
   const [hasDraggedFlower, setHasDraggedFlower] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(() => resolveExperienceContent().openCreatorOnLoad);
   const [replayToken, setReplayToken] = useState(0);
 
   const timersRef = useRef<number[]>([]);
@@ -37,7 +40,6 @@ export function App() {
     timersRef.current.push(id);
   }, []);
 
-  // Sync dynamic document title when ?to= URL personalization is provided
   useEffect(() => {
     document.title = `For You — ${content.recipientName}`;
   }, [content.recipientName]);
@@ -106,6 +108,33 @@ export function App() {
     setHasDraggedFlower(true);
   }, []);
 
+  const handleApplyCreatorPreview = useCallback(
+    (next: {
+      recipientName: string;
+      dedicationSubtitle: string;
+      noteLines: string[];
+      photoUrl: string | null;
+    }) => {
+      setContent((prev) => ({
+        ...prev,
+        recipientName: next.recipientName,
+        dedicationSubtitle: next.dedicationSubtitle,
+        noteLines: next.noteLines,
+        photoUrl: next.photoUrl,
+      }));
+      handleReplay();
+    },
+    [handleReplay],
+  );
+
+  const handleToggleWishHeart = useCallback(() => {
+    setStage((prev) => {
+      if (prev === 'flower') return 'heart';
+      if (prev === 'heart') return 'flower';
+      return prev;
+    });
+  }, []);
+
   const stageAnnouncement = useMemo(() => {
     switch (stage) {
       case 'envelope':
@@ -115,7 +144,9 @@ export function App() {
       case 'name':
         return `Dedicated to ${content.recipientName}.`;
       case 'flower':
-        return `${content.dedicationSubtitle}, ${content.recipientName}. Interactive 3D rose revealed. Drag to rotate, scroll or pinch to zoom, or open Read My Note.`;
+        return `${content.dedicationSubtitle}, ${content.recipientName}. Interactive 3D crimson rose revealed. Drag to rotate, scroll or double-tap to zoom, or choose Read My Note or Send a Wish.`;
+      case 'heart':
+        return `${content.wishSubtitle}, ${content.recipientName}. Floating 3D crystal crimson heart revealed. Drag to rotate or choose Back to Rose.`;
     }
   }, [content, stage]);
 
@@ -125,7 +156,7 @@ export function App() {
         stage={stage}
         recipientName={content.recipientName}
         replayToken={replayToken}
-        interactionLocked={noteOpen}
+        interactionLocked={noteOpen || creatorOpen}
         onUserDragStart={handleUserDragStart}
       />
 
@@ -140,6 +171,7 @@ export function App() {
         content={content}
         hasDraggedFlower={hasDraggedFlower}
         onOpenNote={() => setNoteOpen(true)}
+        onToggleWishHeart={handleToggleWishHeart}
       />
 
       <TopControls
@@ -152,6 +184,13 @@ export function App() {
         open={noteOpen}
         content={content}
         onClose={() => setNoteOpen(false)}
+      />
+
+      <CreateLinkModal
+        open={creatorOpen}
+        currentContent={content}
+        onApplyPreview={handleApplyCreatorPreview}
+        onClose={() => setCreatorOpen(false)}
       />
 
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">

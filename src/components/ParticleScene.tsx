@@ -26,6 +26,7 @@ import {
   TRAIL_VERTEX_SHADER,
 } from '../engine/particleShaders';
 import { buildVelvetRoseUnderlay } from '../engine/roseGeometry';
+import { buildCrystalHeartUnderlay, generateHeartTarget } from '../engine/heartGeometry';
 
 interface ParticleSceneProps {
   stage: ExperienceStage;
@@ -36,7 +37,8 @@ interface ParticleSceneProps {
 }
 
 const BOKEH_COUNT = 34;
-const TRAIL_COUNT = 96;
+const TRAIL_COUNT = 128;
+const METEOR_SEGMENTS = 24;
 const MIN_ZOOM = 0.72;
 const MAX_ZOOM = 1.38;
 
@@ -168,6 +170,12 @@ export function ParticleScene({
     const bokehSize = new Float32Array(BOKEH_COUNT);
     const bokehPhase = new Float32Array(BOKEH_COUNT);
 
+    const crimsonBokeh: Array<[number, number, number]> = [
+      [1.0, 0.76, 0.62],
+      [1.0, 0.38, 0.68],
+      [0.82, 0.34, 0.78],
+    ];
+
     for (let i = 0; i < BOKEH_COUNT; i++) {
       // Independent 2D R2 low-discrepancy sequence (plastic constant) for organic full-sky scatter
       const h1 = ((0.5 + (i + 1) * 0.7548776662) % 1);
@@ -176,23 +184,10 @@ export function ParticleScene({
       bokehPos[i * 3] = (h1 - 0.5) * 16.5;
       bokehPos[i * 3 + 1] = (h2 - 0.5) * 14.0;
       bokehPos[i * 3 + 2] = -4.2 - h3 * 5.8;
-
-      if (i % 3 === 0) {
-        // Warm champagne gold bokeh
-        bokehCol[i * 3] = 1.0;
-        bokehCol[i * 3 + 1] = 0.76;
-        bokehCol[i * 3 + 2] = 0.62;
-      } else if (i % 3 === 1) {
-        // Soft rose pink bokeh
-        bokehCol[i * 3] = 1.0;
-        bokehCol[i * 3 + 1] = 0.38;
-        bokehCol[i * 3 + 2] = 0.68;
-      } else {
-        // Dreamy lavender-magenta bokeh
-        bokehCol[i * 3] = 0.82;
-        bokehCol[i * 3 + 1] = 0.34;
-        bokehCol[i * 3 + 2] = 0.78;
-      }
+      const c = crimsonBokeh[i % crimsonBokeh.length];
+      bokehCol[i * 3] = c[0];
+      bokehCol[i * 3 + 1] = c[1];
+      bokehCol[i * 3 + 2] = c[2];
       bokehSize[i] = 2.8 + h3 * 5.4;
       bokehPhase[i] = h2;
     }
@@ -232,6 +227,7 @@ export function ParticleScene({
     const vortexParams = generateVortexParams(N);
     let nameTarget: ParticleTarget = generateNameTarget(N, recipientName);
     const flowerTarget = generateFlowerTarget(N);
+    const heartTarget = generateHeartTarget(N);
 
     if (typeof document !== 'undefined' && document.fonts) {
       void document.fonts.ready.then(() => {
@@ -298,6 +294,44 @@ export function ParticleScene({
 
     const velvetRose = buildVelvetRoseUnderlay();
     stageGroup.add(velvetRose.group);
+
+    const crystalHeart = buildCrystalHeartUnderlay();
+    stageGroup.add(crystalHeart.mesh);
+
+    // ---------------------------------------------------------
+    // 3B. Delicate Cinematic Shooting Star (Stage 3 upper sky)
+    // ---------------------------------------------------------
+    const meteorPos = new Float32Array(METEOR_SEGMENTS * 3);
+    const meteorCol = new Float32Array(METEOR_SEGMENTS * 3);
+    const meteorGeo = new THREE.BufferGeometry();
+    const meteorPosAttr = new THREE.BufferAttribute(meteorPos, 3);
+    const meteorColAttr = new THREE.BufferAttribute(meteorCol, 3);
+    meteorPosAttr.setUsage(THREE.DynamicDrawUsage);
+    meteorColAttr.setUsage(THREE.DynamicDrawUsage);
+    meteorGeo.setAttribute('position', meteorPosAttr);
+    meteorGeo.setAttribute('color', meteorColAttr);
+
+    const meteorMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const meteorLine = new THREE.Line(meteorGeo, meteorMat);
+    meteorLine.visible = false;
+    scene.add(meteorLine);
+
+    const meteorState = {
+      active: false,
+      startTime: 0,
+      duration: 1.05,
+      nextSpawnAt: 4.5,
+      startX: -6.5,
+      startY: 4.2,
+      dirX: 5.8,
+      dirY: -2.6,
+    };
 
     const primaryPoints = new THREE.Points(primaryGeo, primaryMaterial);
     primaryPoints.renderOrder = 2;
@@ -376,15 +410,44 @@ export function ParticleScene({
         trailVel[i3 + 1] = 0.006 + Math.random() * 0.011;
         trailVel[i3 + 2] = (Math.random() - 0.5) * 0.004;
 
-        const goldMix = Math.random();
+        const mixT = Math.random();
         trailCol[i3] = 1.0;
-        trailCol[i3 + 1] = lerp(0.46, 0.88, goldMix);
-        trailCol[i3 + 2] = lerp(0.74, 0.94, goldMix);
+        trailCol[i3 + 1] = lerp(0.46, 0.9, mixT);
+        trailCol[i3 + 2] = lerp(0.74, 0.96, mixT);
 
         trailSize[idx] = strong ? 1.0 + Math.random() * 1.1 : 0.75 + Math.random() * 0.85;
         trailLife[idx] = 1.0;
       }
 
+      trailPosAttr.needsUpdate = true;
+      trailColAttr.needsUpdate = true;
+      trailSizeAttr.needsUpdate = true;
+      trailLifeAttr.needsUpdate = true;
+    };
+
+    const emitHeartPulse = () => {
+      if (reducedMotion || lockedRef.current) return;
+      for (let k = 0; k < 32; k++) {
+        const idx = trailCursor;
+        trailCursor = (trailCursor + 1) % TRAIL_COUNT;
+        const i3 = idx * 3;
+        const ang = (k / 32) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+        const speed = 0.022 + Math.random() * 0.024;
+        trailPos[i3] = (Math.random() - 0.5) * 0.16;
+        trailPos[i3 + 1] = 1.42 + (Math.random() - 0.5) * 0.14;
+        trailPos[i3 + 2] = 0.55 + (Math.random() - 0.5) * 0.25;
+
+        trailVel[i3] = Math.cos(ang) * speed;
+        trailVel[i3 + 1] = Math.sin(ang) * speed * 0.72 + 0.008;
+        trailVel[i3 + 2] = (Math.random() - 0.5) * 0.014;
+
+        const mixT = Math.random();
+        trailCol[i3] = 1.0;
+        trailCol[i3 + 1] = lerp(0.48, 0.92, mixT);
+        trailCol[i3 + 2] = lerp(0.74, 0.97, mixT);
+        trailSize[idx] = 1.25 + Math.random() * 1.25;
+        trailLife[idx] = 1.0;
+      }
       trailPosAttr.needsUpdate = true;
       trailColAttr.needsUpdate = true;
       trailSizeAttr.needsUpdate = true;
@@ -449,11 +512,14 @@ export function ParticleScene({
         ctrl.targetZoom = 1.0;
         ctrl.hasUserDragged = false;
         stageGroup.rotation.set(0, 0, 0);
+        stageGroup.scale.setScalar(1);
         velvetRose.group.visible = false;
+        crystalHeart.mesh.visible = false;
         primaryMaterial.depthTest = false;
       },
       transitionTo: (next: ExperienceStage) => {
         if (ctrl.stage === next) return;
+        const prev = ctrl.stage;
         snapshotPos.set(currentPos);
         snapshotCol.set(currentCol);
         snapshotSize.set(currentSize);
@@ -461,23 +527,45 @@ export function ParticleScene({
         ctrl.stage = next;
         ctrl.stageEnteredAt = elapsed;
         ctrl.stageSettled = false;
-        if (next === 'flower') {
-          ctrl.rotY = 0;
-          ctrl.rotX = 0.08;
-          ctrl.velY = 0;
-          ctrl.velX = 0;
-          ctrl.targetZoom = 1.0;
-          ctrl.hasUserDragged = false;
+
+        if (next === 'flower' || next === 'heart') {
+          if (prev === 'flower' || prev === 'heart') {
+            // Rose <-> Crystal Heart toggle: burst sparkles & keep natural smooth orientation
+            emitHeartPulse();
+            ctrl.targetZoom = 1.0;
+          } else {
+            ctrl.rotY = 0;
+            ctrl.rotX = 0.08;
+            ctrl.velY = 0;
+            ctrl.velX = 0;
+            ctrl.targetZoom = 1.0;
+            ctrl.hasUserDragged = false;
+          }
+          if (next === 'flower') {
+            crystalHeart.mesh.visible = false;
+            crystalHeart.material.uniforms.uOpacity.value = 0;
+          } else {
+            velvetRose.group.visible = false;
+            for (let m = 0; m < velvetRose.materials.length; m++) {
+              velvetRose.materials[m].uniforms.uOpacity.value = 0;
+            }
+          }
         } else {
           ctrl.velY = 0;
           ctrl.velX = 0;
           ctrl.targetZoom = 1.0;
+          stageGroup.scale.setScalar(1);
           velvetRose.group.visible = false;
+          crystalHeart.mesh.visible = false;
           primaryMaterial.depthTest = false;
         }
       },
     };
     controllerRef.current = ctrl;
+
+    let lastTapMs = 0;
+    let downX = 0;
+    let downY = 0;
 
     const getPinchDistance = (): number | null => {
       if (activePointers.size < 2) return null;
@@ -485,20 +573,24 @@ export function ParticleScene({
       return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
     };
 
+    const isShowcaseStage = (s: ExperienceStage) => s === 'flower' || s === 'heart';
+
     const onPointerDown = (e: PointerEvent) => {
       if (lockedRef.current) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      if (activePointers.size === 2 && ctrl.stage === 'flower') {
+      if (activePointers.size === 2 && isShowcaseStage(ctrl.stage)) {
         ctrl.isDragging = false;
         lastPinchDist = getPinchDistance();
         return;
       }
 
-      if (ctrl.stage !== 'flower') return;
+      if (!isShowcaseStage(ctrl.stage)) return;
       ctrl.isDragging = true;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
+      downX = e.clientX;
+      downY = e.clientY;
       container.classList.add('is-dragging');
       if (!ctrl.hasUserDragged) {
         ctrl.hasUserDragged = true;
@@ -519,8 +611,8 @@ export function ParticleScene({
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
 
-      // Two-finger pinch zoom in Stage 3
-      if (activePointers.size >= 2 && ctrl.stage === 'flower') {
+      // Two-finger pinch zoom in Stage 3 & Scene 5
+      if (activePointers.size >= 2 && isShowcaseStage(ctrl.stage)) {
         const dist = getPinchDistance();
         if (dist !== null && lastPinchDist !== null && lastPinchDist > 10) {
           const ratio = lastPinchDist / dist;
@@ -531,11 +623,11 @@ export function ParticleScene({
         return;
       }
 
-      if (ctrl.stage === 'flower' || ctrl.stage === 'envelope') {
+      if (isShowcaseStage(ctrl.stage) || ctrl.stage === 'envelope') {
         emitTrailSparkle(nx, ny, ctrl.isDragging);
       }
 
-      if (!ctrl.isDragging || ctrl.stage !== 'flower') return;
+      if (!ctrl.isDragging || !isShowcaseStage(ctrl.stage)) return;
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
@@ -550,6 +642,7 @@ export function ParticleScene({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      const wasClick = Math.hypot(e.clientX - downX, e.clientY - downY) < 8;
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) {
         lastPinchDist = null;
@@ -557,11 +650,23 @@ export function ParticleScene({
       if (activePointers.size === 0 && ctrl.isDragging) {
         ctrl.isDragging = false;
         container.classList.remove('is-dragging');
+
+        // Double-tap / double-click toggles intimate close-up & fires stardust pulse
+        if (wasClick && isShowcaseStage(ctrl.stage) && !lockedRef.current) {
+          const now = performance.now();
+          if (now - lastTapMs < 330) {
+            ctrl.targetZoom = ctrl.targetZoom < 0.88 ? 1.0 : 0.74;
+            emitHeartPulse();
+            lastTapMs = 0;
+          } else {
+            lastTapMs = now;
+          }
+        }
       }
     };
 
     const onWheel = (e: WheelEvent) => {
-      if (lockedRef.current || ctrl.stage !== 'flower') return;
+      if (lockedRef.current || !isShowcaseStage(ctrl.stage)) return;
       e.preventDefault();
       const delta = Math.sign(e.deltaY) * 0.075;
       ctrl.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, ctrl.targetZoom + delta));
@@ -569,7 +674,7 @@ export function ParticleScene({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (lockedRef.current || ctrl.stage !== 'flower') return;
+      if (lockedRef.current || !isShowcaseStage(ctrl.stage)) return;
       if (e.key === 'ArrowLeft') {
         ctrl.velY -= 0.045;
         onDragStartRef.current?.();
@@ -645,11 +750,55 @@ export function ParticleScene({
       ctrl.currentZoom = lerp(ctrl.currentZoom, ctrl.targetZoom, 0.1);
       camera.position.z = baseCameraZ * ctrl.currentZoom;
 
-      // Fade cinematic bokeh softly in Stage 3 only
-      const targetBokeh = ctrl.stage === 'flower' ? 0.32 : 0.0;
+      // Fade cinematic bokeh softly in Stage 3 & Scene 5
+      const inShowcase = isShowcaseStage(ctrl.stage);
+      const targetBokeh = inShowcase ? 0.32 : 0.0;
       activeBokehAlpha = lerp(activeBokehAlpha, targetBokeh, 0.035);
       bokehUniforms.uBokehAlpha.value = activeBokehAlpha;
       bokehPoints.visible = activeBokehAlpha > 0.005;
+
+      // Occasional delicate shooting star across the upper night sky in Stage 3 & Scene 5
+      if (inShowcase && !reducedMotion) {
+        if (!meteorState.active && elapsed >= meteorState.nextSpawnAt) {
+          meteorState.active = true;
+          meteorState.startTime = elapsed;
+          meteorState.duration = 0.9 + Math.random() * 0.4;
+          const fromLeft = Math.random() < 0.55;
+          meteorState.startX = fromLeft ? -7.5 - Math.random() * 2.5 : 7.5 + Math.random() * 2.5;
+          meteorState.startY = 2.6 + Math.random() * 2.4;
+          meteorState.dirX = (fromLeft ? 1 : -1) * (6.2 + Math.random() * 2.4);
+          meteorState.dirY = -(2.4 + Math.random() * 1.4);
+          meteorLine.visible = true;
+        }
+        if (meteorState.active) {
+          const mp = (elapsed - meteorState.startTime) / meteorState.duration;
+          if (mp >= 1) {
+            meteorState.active = false;
+            meteorLine.visible = false;
+            meteorState.nextSpawnAt = elapsed + 6.5 + Math.random() * 3.8;
+          } else {
+            const fade = Math.sin(mp * Math.PI);
+            const tailLen = 0.22;
+            for (let s = 0; s < METEOR_SEGMENTS; s++) {
+              const frac = s / (METEOR_SEGMENTS - 1);
+              const t = Math.max(0, mp - frac * tailLen);
+              const i3 = s * 3;
+              meteorPos[i3] = meteorState.startX + meteorState.dirX * t;
+              meteorPos[i3 + 1] = meteorState.startY + meteorState.dirY * t;
+              meteorPos[i3 + 2] = -8.2;
+              const lum = Math.pow(1 - frac, 2.2) * fade;
+              meteorCol[i3] = 1.0 * lum;
+              meteorCol[i3 + 1] = 0.9 * lum;
+              meteorCol[i3 + 2] = 0.95 * lum;
+            }
+            meteorPosAttr.needsUpdate = true;
+            meteorColAttr.needsUpdate = true;
+          }
+        }
+      } else if (meteorLine.visible) {
+        meteorState.active = false;
+        meteorLine.visible = false;
+      }
 
       // Update active pointer trail sparkles (only touches tiny 96-item buffer when live)
       let hasLiveTrail = false;
@@ -858,7 +1007,8 @@ export function ParticleScene({
         primaryUniforms.uSizeScale.value = 0.96;
         stageGroup.rotation.y = lerp(stageGroup.rotation.y, pointerParallaxX * 0.04 * motionScale, 0.05);
         stageGroup.rotation.x = lerp(stageGroup.rotation.x, pointerParallaxY * 0.025 * motionScale, 0.05);
-      } else {
+      } else if (activeStage === 'flower') {
+        stageGroup.scale.setScalar(lerp(stageGroup.scale.x, 1.0, 0.1));
         const bloomP = Math.min(1, stageT / STAGE_TIMINGS.flowerBloomDuration);
 
         const velvetFade = Math.max(0, Math.min(1, (bloomP - 0.34) / 0.58));
@@ -942,6 +1092,94 @@ export function ParticleScene({
         stageGroup.rotation.y = ctrl.rotY;
         stageGroup.rotation.x = ctrl.rotX;
         stageGroup.rotation.z = 0;
+      } else {
+        // Scene 5 ("Make a Wish"): Morphing Crimson Rose -> Floating 3D Crystal Crimson Heart
+        const morphP = Math.min(1, stageT / STAGE_TIMINGS.heartMorphDuration);
+        const eased = easeInOutCubic(morphP);
+
+        crystalHeart.material.uniforms.uTime.value = elapsed;
+        const crystalFade = Math.max(0, Math.min(1, (morphP - 0.35) / 0.6));
+        const crystalOpacity = easeOutCubic(crystalFade) * 0.78;
+        crystalHeart.mesh.visible = crystalOpacity > 0.01;
+        primaryMaterial.depthTest = crystalOpacity > 0.22;
+        if (crystalHeart.mesh.visible) {
+          crystalHeart.material.uniforms.uOpacity.value = crystalOpacity;
+          crystalHeart.mesh.scale.setScalar(lerp(0.84, 1.0, easeOutCubic(crystalFade)));
+        }
+
+        if (morphP >= 1) {
+          if (!ctrl.stageSettled) {
+            commitTargetAttributes(heartTarget);
+            ctrl.stageSettled = true;
+          }
+          primaryUniforms.uIdleAmp.value = 0.008 * motionScale;
+          primaryUniforms.uIdleFreq.value = 1.6;
+          primaryUniforms.uIdleAxisX.value = 0.25;
+          primaryUniforms.uGlobalAlpha.value = 1.0;
+
+          // Gentle living heartbeat lub-dub pulse when settled
+          if (!reducedMotion) {
+            const beatCycle = (elapsed * 0.95) % 1;
+            const lub = Math.exp(-Math.pow((beatCycle - 0.12) * 14, 2));
+            const dub = Math.exp(-Math.pow((beatCycle - 0.26) * 16, 2)) * 0.55;
+            const heartScale = 1.0 + (lub + dub) * 0.032;
+            stageGroup.scale.setScalar(lerp(stageGroup.scale.x, heartScale, 0.25));
+          } else {
+            stageGroup.scale.setScalar(1.0);
+          }
+        } else {
+          const htP = heartTarget.positions;
+          const htC = heartTarget.colors;
+          const htS = heartTarget.sizes;
+          const htA = heartTarget.alphas;
+          const swirlArc = Math.sin(morphP * Math.PI) * 0.72 * motionScale;
+
+          for (let i = 0; i < N; i++) {
+            const i3 = i * 3;
+            const ang = swirlArc * (0.7 + phases[i] * 0.85);
+            const c = Math.cos(ang);
+            const s = Math.sin(ang);
+
+            const mx = lerp(snapshotPos[i3], htP[i3], eased);
+            const my = lerp(snapshotPos[i3 + 1], htP[i3 + 1], eased);
+            const mz = lerp(snapshotPos[i3 + 2], htP[i3 + 2], eased);
+
+            currentPos[i3] = mx * c - mz * s + burstDirs[i3] * swirlArc * 0.28;
+            currentPos[i3 + 1] = my + burstDirs[i3 + 1] * swirlArc * 0.22;
+            currentPos[i3 + 2] = mx * s + mz * c + burstDirs[i3 + 2] * swirlArc * 0.28;
+
+            currentCol[i3] = lerp(snapshotCol[i3], htC[i3], eased);
+            currentCol[i3 + 1] = lerp(snapshotCol[i3 + 1], htC[i3 + 1], eased);
+            currentCol[i3 + 2] = lerp(snapshotCol[i3 + 2], htC[i3 + 2], eased);
+            currentSize[i] = lerp(snapshotSize[i], htS[i], eased);
+            currentAlpha[i] = lerp(snapshotAlpha[i], htA[i], eased);
+          }
+
+          posAttr.needsUpdate = true;
+          colAttr.needsUpdate = true;
+          sizeAttr.needsUpdate = true;
+          alphaAttr.needsUpdate = true;
+          primaryUniforms.uIdleAmp.value = 0.0;
+          primaryUniforms.uGlobalAlpha.value = 1.0;
+        }
+
+        primaryUniforms.uSizeScale.value = 1.06;
+
+        if (!ctrl.isDragging) {
+          ctrl.rotY += ctrl.velY;
+          ctrl.rotX = Math.max(-0.42, Math.min(0.42, ctrl.rotX + ctrl.velX));
+          ctrl.velY *= 0.935;
+          ctrl.velX *= 0.9;
+
+          if (!reducedMotion && !lockedRef.current && Math.abs(ctrl.velY) < 0.0005 && morphP > 0.75) {
+            ctrl.rotY += 0.0036;
+          }
+          ctrl.rotX = lerp(ctrl.rotX, 0.04, 0.02);
+        }
+
+        stageGroup.rotation.y = ctrl.rotY;
+        stageGroup.rotation.x = ctrl.rotX;
+        stageGroup.rotation.z = 0;
       }
 
       renderer.render(scene, camera);
@@ -965,11 +1203,14 @@ export function ParticleScene({
       starMaterial.dispose();
       bokehGeo.dispose();
       bokehMaterial.dispose();
+      meteorGeo.dispose();
+      meteorMat.dispose();
       trailGeo.dispose();
       trailMaterial.dispose();
       primaryGeo.dispose();
       primaryMaterial.dispose();
       velvetRose.dispose();
+      crystalHeart.dispose();
       renderer.dispose();
       if (canvasEl.parentNode === container) {
         container.removeChild(canvasEl);
@@ -996,16 +1237,26 @@ export function ParticleScene({
     );
   }
 
+  const isInteractive = stage === 'flower' || stage === 'heart';
+
   return (
     <div
       ref={containerRef}
-      className={`particle-canvas-host stage-${stage}`}
-      role={stage === 'flower' ? 'region' : undefined}
-      aria-roledescription={stage === 'flower' ? 'interactive 3D rose' : undefined}
+      className={`particle-canvas-host stage-${isInteractive ? 'flower' : stage}`}
+      role={isInteractive ? 'region' : undefined}
+      aria-roledescription={
+        stage === 'heart'
+          ? 'interactive 3D crystal heart'
+          : stage === 'flower'
+            ? 'interactive 3D rose'
+            : undefined
+      }
       aria-label={
-        stage === 'flower'
-          ? 'Interactive 3D glowing rose. Drag horizontally to rotate, scroll or pinch to zoom, or press Left and Right arrow keys.'
-          : '3D glowing particle scene'
+        stage === 'heart'
+          ? 'Interactive 3D glowing crystal crimson heart. Drag horizontally to rotate, scroll or double-tap to zoom.'
+          : stage === 'flower'
+            ? 'Interactive 3D glowing rose. Drag horizontally to rotate, scroll or double-tap to zoom.'
+            : '3D glowing particle scene'
       }
     />
   );

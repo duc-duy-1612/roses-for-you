@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 interface TopControlsProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
@@ -9,22 +11,42 @@ export function TopControls({
   onToggleSound,
   onReplay,
 }: TopControlsProps) {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+
+  useEffect(() => {
+    setCanFullscreen(Boolean(document.documentElement.requestFullscreen));
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
   return (
     <nav className="top-controls" aria-label="Experience controls">
       <button
         type="button"
-        className={`control-pill control-pill--icon ${soundEnabled ? 'is-active' : ''}`}
+        className={`control-pill control-pill--sound ${soundEnabled ? 'is-active' : ''}`}
         onClick={onToggleSound}
-        aria-label={soundEnabled ? 'Mute ambient sound' : 'Play ambient sound'}
+        aria-label={soundEnabled ? 'Mute Love Story piano music' : 'Play Love Story piano music'}
         aria-pressed={soundEnabled}
-        title={soundEnabled ? 'Sound On' : 'Sound Off'}
+        title={soundEnabled ? 'Music Playing' : 'Play Music'}
       >
         {soundEnabled ? (
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 5L6 9H2v6h4l5 4V5z" />
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-          </svg>
+          <span className="music-eq" aria-hidden="true">
+            <span className="music-eq-bar" />
+            <span className="music-eq-bar" />
+            <span className="music-eq-bar" />
+          </span>
         ) : (
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -33,6 +55,33 @@ export function TopControls({
           </svg>
         )}
       </button>
+
+      {canFullscreen && (
+        <button
+          type="button"
+          className={`control-pill control-pill--icon ${isFullscreen ? 'is-active' : ''}`}
+          onClick={handleToggleFullscreen}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          aria-pressed={isFullscreen}
+          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+        >
+          {isFullscreen ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="4 14 10 14 10 20" />
+              <polyline points="20 10 14 10 14 4" />
+              <line x1="14" y1="10" x2="21" y2="3" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+          ) : (
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+          )}
+        </button>
+      )}
 
       <button
         type="button"

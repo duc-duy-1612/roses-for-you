@@ -161,9 +161,50 @@ body,
   box-shadow: 0 0 14px rgba(255, 76, 152, 0.28);
 }
 
-.control-pill--icon {
+.control-pill--icon,
+.control-pill--sound {
   width: 28px;
   padding: 0;
+}
+
+.music-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 11px;
+}
+
+.music-eq-bar {
+  width: 2px;
+  border-radius: 2px;
+  background-color: var(--theme-accent, #ff8ac0);
+  animation: musicEqDance 0.9s ease-in-out infinite;
+}
+
+.music-eq-bar:nth-child(1) {
+  height: 5px;
+  animation-delay: 0s;
+}
+
+.music-eq-bar:nth-child(2) {
+  height: 10px;
+  animation-delay: 0.22s;
+}
+
+.music-eq-bar:nth-child(3) {
+  height: 7px;
+  animation-delay: 0.42s;
+}
+
+@keyframes musicEqDance {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
 }
 
 .control-pill svg {
@@ -433,10 +474,31 @@ body,
   pointer-events: none;
 }
 
+.flower-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .flower-footer-actions.is-visible .note-trigger-pill {
   pointer-events: auto;
   opacity: 1;
   transform: translateY(0);
+}
+
+.wish-trigger-pill {
+  background: linear-gradient(135deg, rgba(168, 36, 94, 0.42) 0%, rgba(36, 10, 28, 0.68) 100%);
+  border-color: rgba(255, 148, 198, 0.42);
+}
+
+.wish-trigger-pill svg {
+  color: #ff6aa8;
+}
+
+.wish-trigger-pill.is-heart-active svg {
+  color: rgba(255, 236, 245, 0.9);
 }
 
 .note-trigger-pill {
@@ -553,8 +615,28 @@ body,
   width: 30px;
   height: 30px;
   margin: 0 auto 14px;
-  color: #ff5ca0;
-  filter: drop-shadow(0 0 12px rgba(255, 76, 152, 0.72));
+  color: var(--theme-accent, #ff5ca0);
+  filter: drop-shadow(0 0 12px var(--glow-pink-strong));
+}
+
+.letter-modal-photo-frame {
+  width: 108px;
+  height: 108px;
+  margin: 0 auto 14px;
+  padding: 4px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 198, 226, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 26px var(--glow-pink-soft);
+  overflow: hidden;
+}
+
+.letter-modal-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9999px;
+  display: block;
 }
 
 .letter-modal-seal svg {
@@ -676,6 +758,91 @@ body,
 }
 
 /* =========================================================
+   Gift Link Builder Modal (?create=1)
+   ========================================================= */
+.creator-modal-card {
+  width: min(520px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.creator-modal-card .letter-modal-kicker,
+.creator-modal-title {
+  text-align: center;
+}
+
+.creator-modal-title {
+  font-size: clamp(30px, 4.4vw, 40px);
+  margin-bottom: 16px;
+}
+
+.creator-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.creator-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.creator-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.creator-field > span {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted-rose);
+}
+
+.creator-field input,
+.creator-field textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 195, 224, 0.22);
+  background: rgba(12, 5, 16, 0.72);
+  color: var(--text-pure);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  padding: 9px 11px;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.creator-field input:focus,
+.creator-field textarea:focus {
+  border-color: rgba(255, 182, 218, 0.62);
+  box-shadow: 0 0 14px rgba(255, 86, 158, 0.2);
+}
+
+.creator-url-output {
+  font-size: 11.5px !important;
+  color: var(--text-soft-rose) !important;
+}
+
+.creator-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.creator-btn-primary {
+  background: rgba(182, 46, 108, 0.56);
+  border-color: rgba(255, 194, 224, 0.52);
+}
+
+/* =========================================================
    Responsive Adaptations (Tablet & Mobile)
    ========================================================= */
 @media (max-width: 900px) {
@@ -707,9 +874,14 @@ body,
     padding: 0 11px;
   }
 
-  .control-pill--icon {
+  .control-pill--icon,
+  .control-pill--sound {
     min-width: 32px;
     padding: 0;
+  }
+
+  .creator-row {
+    grid-template-columns: 1fr;
   }
 
   .envelope-hit-zone {
@@ -748,7 +920,8 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .envelope-title,
-  .signature-name {
+  .signature-name,
+  .music-eq-bar {
     animation: none;
   }
 

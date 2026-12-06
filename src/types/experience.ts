@@ -1,14 +1,11 @@
-export type ExperienceStage = 'envelope' | 'vortex' | 'name' | 'flower';
+export type ExperienceStage = 'envelope' | 'vortex' | 'name' | 'flower' | 'heart';
 
 export interface StageTimings {
-  /** Initial convergence duration from scattered cloud to envelope (seconds) */
   envelopeIntroDuration: number;
-  /** Duration of vortex ignition, peak spin, and horizontal unwind before name forms (seconds) */
   vortexDuration: number;
-  /** Duration of centered hero name display before blooming into flower (seconds) */
   nameHoldDuration: number;
-  /** Duration of staggered botanical unfolding into the 3D rose (seconds) */
   flowerBloomDuration: number;
+  heartMorphDuration: number;
 }
 
 export const STAGE_TIMINGS: StageTimings = {
@@ -16,6 +13,7 @@ export const STAGE_TIMINGS: StageTimings = {
   vortexDuration: 3.45,
   nameHoldDuration: 3.75,
   flowerBloomDuration: 1.95,
+  heartMorphDuration: 1.55,
 };
 
 export interface ExperienceContent {
@@ -23,13 +21,18 @@ export interface ExperienceContent {
   openCta: string;
   recipientName: string;
   dedicationSubtitle: string;
+  wishSubtitle: string;
   rotateHint: string;
   readNoteCta: string;
+  sendWishCta: string;
+  backToRoseCta: string;
   noteLines: string[];
   noteClosing: string;
+  photoUrl: string | null;
+  openCreatorOnLoad: boolean;
 }
 
-const DEFAULT_NOTE_LINES: string[] = [
+export const DEFAULT_NOTE_LINES: string[] = [
   'In a sky full of fleeting stars,',
   'you are the quiet light my heart always finds.',
   'Every moment with you feels like a gentle melody',
@@ -42,20 +45,34 @@ function sanitizeParam(raw: string | null, maxLen: number): string | null {
   return cleaned.length > 0 ? cleaned : null;
 }
 
+export function sanitizePhotoUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  if (trimmed.startsWith('https://') || trimmed.startsWith('./')) {
+    return trimmed;
+  }
+  return null;
+}
+
 /**
- * Resolves display copy with optional URL query personalization:
- *   ?to=Anna&sub=Forever+Yours&note=Line+one|Line+two
+ * Resolves display copy & optional personalization from URL query parameters:
+ *   ?to=Anna&sub=Forever+Yours&note=Line+1|Line+2&img=https://...&create=1
  */
 export function resolveExperienceContent(): ExperienceContent {
   let recipientName = 'My Love';
   let dedicationSubtitle = 'ONLY FOR YOU';
   let noteLines = DEFAULT_NOTE_LINES;
+  let photoUrl: string | null = null;
+  let openCreatorOnLoad = false;
 
   if (typeof window !== 'undefined' && window.location.search) {
     const params = new URLSearchParams(window.location.search);
     const customTo = sanitizeParam(params.get('to'), 28);
     const customSub = sanitizeParam(params.get('sub'), 36);
     const customNote = params.get('note');
+    photoUrl = sanitizePhotoUrl(params.get('img'));
+    openCreatorOnLoad = params.get('create') === '1' || params.get('create') === 'true';
 
     if (customTo) recipientName = customTo;
     if (customSub) dedicationSubtitle = customSub.toUpperCase();
@@ -76,10 +93,15 @@ export function resolveExperienceContent(): ExperienceContent {
     openCta: 'CLICK TO OPEN',
     recipientName,
     dedicationSubtitle,
-    rotateHint: 'DRAG TO ROTATE · SCROLL TO ZOOM',
+    wishSubtitle: 'MAKE A WISH',
+    rotateHint: 'DRAG TO ROTATE · SCROLL OR DOUBLE-TAP TO ZOOM',
     readNoteCta: 'READ MY NOTE',
+    sendWishCta: 'SEND A WISH',
+    backToRoseCta: 'BACK TO ROSE',
     noteLines,
     noteClosing: 'Forever Yours',
+    photoUrl,
+    openCreatorOnLoad,
   };
 }
 

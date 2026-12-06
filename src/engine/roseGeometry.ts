@@ -278,7 +278,7 @@ export function generateRoseParticles(count: number): RoseParticleData {
 
   let cursor = 0;
 
-  // 1. 26 Sculpted Layered 3D Rose Petals (Glowing Rolled Lips + Veins + Lush Particle Body)
+  // 1. 26 Sculpted Layered 3D Crimson Rose Petals (Glowing Rolled Lips + Veins + Velvety Cup)
   for (let p = 0; p < CACHED_PETAL_SPECS.length; p++) {
     const spec = CACHED_PETAL_SPECS[p];
     const isLast = p === CACHED_PETAL_SPECS.length - 1;
@@ -286,7 +286,7 @@ export function generateRoseParticles(count: number): RoseParticleData {
       ? petalsBudget - cursor
       : Math.floor((spec.weight / totalWeight) * petalsBudget);
 
-    const whorlNorm = spec.whorl / 4; // 0 = inner spiral bud, 1 = outer cupped petals
+    const whorlNorm = spec.whorl / 4;
 
     for (let k = 0; k < petalCount; k++, cursor++) {
       const mode = rng();
@@ -296,7 +296,6 @@ export function generateRoseParticles(count: number): RoseParticleData {
       let isVein = false;
 
       if (mode < 0.36) {
-        // Luminous rolled upper petal lip & rounded side contour
         isRim = true;
         if (rng() < 0.78) {
           u = 0.93 + rng() * 0.07;
@@ -306,14 +305,12 @@ export function generateRoseParticles(count: number): RoseParticleData {
           v = (rng() < 0.5 ? -1 : 1) * (0.91 + rng() * 0.09);
         }
       } else if (mode < 0.62) {
-        // Curved botanical petal veins catching pink light across the cupped surface
         isVein = true;
         const veinIdx = (k % 9) - 4;
         u = Math.pow(rng(), 0.76);
         const vCenter = (veinIdx / 4.4) * (0.3 + 0.7 * Math.pow(u, 0.72));
         v = Math.max(-1, Math.min(1, vCenter + gaussian(rng) * 0.032));
       } else {
-        // Luminous crimson-to-rose particle body filling the cupped petal softly
         u = Math.pow(rng(), 0.72);
         v = rng() * 2 - 1;
       }
@@ -325,41 +322,22 @@ export function generateRoseParticles(count: number): RoseParticleData {
       positions[cursor * 3 + 1] = py + gaussian(rng) * jitter;
       positions[cursor * 3 + 2] = pz + gaussian(rng) * jitter;
 
-      // Reference-matched radiant crimson -> hot rose-pink -> luminous blush-white curled tips
       if (isRim) {
         const lipHighlight = Math.pow(u, 1.8) * (1 - 0.25 * Math.abs(v));
         const rimT = Math.min(1, 0.38 + lipHighlight * 0.62);
-        setColorRGB(
-          colors,
-          cursor,
-          1.0,
-          lerp(0.5, 0.92, rimT),
-          lerp(0.74, 0.97, rimT),
-        );
+        setColorRGB(colors, cursor, 1.0, lerp(0.5, 0.92, rimT), lerp(0.74, 0.97, rimT));
         sizes[cursor] = 1.05 + rng() * 1.1;
         alphas[cursor] = 0.8 + rng() * 0.2;
       } else if (isVein) {
         const veinGlow = Math.pow(u, 1.25) * (0.45 + 0.55 * whorlNorm);
-        setColorRGB(
-          colors,
-          cursor,
-          lerp(0.92, 1.0, veinGlow),
-          lerp(0.16, 0.5, veinGlow),
-          lerp(0.46, 0.74, veinGlow),
-        );
+        setColorRGB(colors, cursor, lerp(0.92, 1.0, veinGlow), lerp(0.16, 0.5, veinGlow), lerp(0.46, 0.74, veinGlow));
         sizes[cursor] = 0.85 + rng() * 0.95;
         alphas[cursor] = 0.48 + 0.34 * u;
       } else {
         const baseGrad = Math.pow(u, 0.95);
         const whorlShade = 0.62 + 0.38 * whorlNorm;
         const tone = baseGrad * whorlShade;
-        setColorRGB(
-          colors,
-          cursor,
-          lerp(0.84, 1.0, tone),
-          lerp(0.1, 0.38, tone),
-          lerp(0.4, 0.66, tone),
-        );
+        setColorRGB(colors, cursor, lerp(0.84, 1.0, tone), lerp(0.1, 0.38, tone), lerp(0.4, 0.66, tone));
         sizes[cursor] = 0.92 + rng() * 1.05;
         alphas[cursor] = lerp(0.38, 0.68, baseGrad);
       }
@@ -368,7 +346,7 @@ export function generateRoseParticles(count: number): RoseParticleData {
     }
   }
 
-  // 2. Ethereal Glowing Rose-Dust Halo framing the upper blossom softly (matching 00:12 – 00:18)
+  // 2. Ethereal Glowing Rose-Dust Halo framing the upper blossom softly
   for (let i = 0; i < ambientSparkleBudget; i++, cursor++) {
     const theta = rng() * Math.PI * 2;
     const phi = Math.acos(2 * rng() - 1);
@@ -566,7 +544,6 @@ export function buildVelvetRoseUnderlay(): {
       float fresnel = pow(1.0 - ndv, 2.6);
       float light = clamp(dot(N, normalize(vec3(0.3, 0.75, 0.58))) * 0.5 + 0.5, 0.0, 1.0);
 
-      // Rich luminous velvet rose-crimson shading with subtle subsurface glow (eliminates dark lower cup)
       vec3 deepCore = vec3(0.2, 0.02, 0.1);
       vec3 richCrimson = mix(vec3(0.42, 0.045, 0.2), vec3(0.64, 0.09, 0.32), uWhorlNorm);
       vec3 softLipTint = vec3(0.96, 0.34, 0.62);
@@ -575,7 +552,6 @@ export function buildVelvetRoseUnderlay(): {
       vec3 col = mix(deepCore, richCrimson, hGrad * (0.55 + 0.45 * light));
       col += softLipTint * (fresnel * 0.32 + smoothstep(0.78, 1.0, vUv.y) * 0.24);
 
-      // Softly feather edges so no sharp mesh boundary ever shows through the stardust petals
       float sideFeather = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
       float topFeather = smoothstep(1.0, 0.88, vUv.y);
       float baseFeather = smoothstep(0.0, 0.12, vUv.y);
@@ -598,7 +574,6 @@ export function buildVelvetRoseUnderlay(): {
       for (let iv = 0; iv <= vSegs; iv++, vi++) {
         const v = (iv / vSegs) * 2 - 1;
         const [x, y, z] = evaluatePetalSurface(spec, u, v);
-        // Subtle inward inset toward rose center so glowing surface particles sit cleanly in front
         positions[vi * 3] = x * 0.952;
         positions[vi * 3 + 1] = CALYX_SEAT_Y + (y - CALYX_SEAT_Y) * 0.975;
         positions[vi * 3 + 2] = z * 0.952;
